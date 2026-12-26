@@ -203,3 +203,18 @@ func TestParseErrorMessage(t *testing.T) {
 		t.Fatalf("parseErrorMessage = %q", got)
 	}
 }
+
+func TestNextPageTokenPrecedence(t *testing.T) {
+	for _, tc := range []struct{ page, want string }{
+		{`{"meta":{"nextPage":" first ","nextPageToken":"second"}}`, " first "},
+		{`{"meta":{"nextPage":"","nextPageToken":"second","pagination":{"nextPageToken":"third"}}}`, "second"},
+		{`{"meta":{"pagination":{"nextPageToken":"third","nextPage":"fourth"}}}`, "third"},
+		{`{"meta":{"pagination":{"nextPage":"fourth","next":"last"}}}`, "fourth"},
+		{`{"meta":{"pagination":{"next":"last"}}}`, "last"},
+		{`{"meta":{}}`, ""},
+	} {
+		if got := nextPageToken(json.RawMessage(tc.page)); got != tc.want {
+			t.Errorf("nextPageToken = %q, want %q", got, tc.want)
+		}
+	}
+}

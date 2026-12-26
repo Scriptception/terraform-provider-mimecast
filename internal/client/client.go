@@ -3,6 +3,7 @@ package client
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -604,29 +605,14 @@ func firstNonEmpty(vals ...string) string {
 
 func nextPageToken(v any) string {
 	b, _ := json.Marshal(v)
-	var meta struct {
-		Meta struct {
-			NextPage   string `json:"nextPage"`
-			PageToken  string `json:"nextPageToken"`
-			Pagination struct {
-				Next          string `json:"next"`
-				NextPage      string `json:"nextPage"`
-				NextPageToken string `json:"nextPageToken"`
-			} `json:"pagination"`
-		} `json:"meta"`
+	var page struct {
+		Meta PageMeta `json:"meta"`
 	}
-	_ = json.Unmarshal(b, &meta)
-	if meta.Meta.NextPage != "" {
-		return meta.Meta.NextPage
-	}
-	if meta.Meta.PageToken != "" {
-		return meta.Meta.PageToken
-	}
-	if meta.Meta.Pagination.NextPageToken != "" {
-		return meta.Meta.Pagination.NextPageToken
-	}
-	if meta.Meta.Pagination.NextPage != "" {
-		return meta.Meta.Pagination.NextPage
-	}
-	return meta.Meta.Pagination.Next
+	_ = json.Unmarshal(b, &page)
+	// Cursors are opaque. Preserve whitespace and prefer top-level fields.
+	meta := page.Meta
+	return cmp.Or(
+		meta.NextPage, meta.NextPageToken,
+		meta.Pagination.NextPageToken, meta.Pagination.NextPage, meta.Pagination.Next,
+	)
 }
